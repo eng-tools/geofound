@@ -1,6 +1,8 @@
 import geofound
 import numpy as np
+import pytest
 from geofound import models
+from geofound.exceptions import DesignError
 
 
 def test_vesic():
@@ -36,9 +38,24 @@ def test_vesic_ground_slope():
     sl = geofound.create_soil(30, 50, 18)
     assert np.isclose(geofound.capacity_vesic_1975(sl, fd, slope=slope), 721.2, rtol=0.001)
 
-    # phi = 0: g_c = 1 - 20 / 147.3 = 0.8642, 50 * 5.14 * 0.8642 = 222.1
+    # phi = 0: g_c = 1 - 20 / 147.3 = 0.8642, Ng = -2 * sin(20) = -0.6840
+    # 50 * 5.14 * 0.8642 - 0.5 * 2 * 18 * 0.6840 * 0.4045 = 222.1 - 5.0
     sl = geofound.create_soil(0, 50, 18)
-    assert np.isclose(geofound.capacity_vesic_1975(sl, fd, slope=slope), 222.1, rtol=0.001)
+    assert np.isclose(geofound.capacity_vesic_1975(sl, fd, slope=slope), 217.1, rtol=0.001)
+
+
+@pytest.mark.parametrize("phi, slope, cohesion, width, message", [
+    (5, 20, 50, 2, 'less than phi'),  # USACE EM 1110-1-1905, Table 4-6
+    (20, 25, 50, 2, 'less than phi'),
+    (30, 30, 50, 2, 'less than phi'),
+    (45, 44, 50, 2, 'q_ult'),  # slope less than phi, but the capacity would be negative
+    (0, 20, 5, 10, 'q_ult'),
+])
+def test_vesic_ground_slope_outside_of_range(phi, slope, cohesion, width, message):
+    fd = geofound.create_foundation(length=12 * width, width=width, depth=0)
+    sl = geofound.create_soil(phi, cohesion, 18)
+    with pytest.raises(DesignError, match=message):
+        geofound.capacity_vesic_1975(sl, fd, slope=np.radians(slope))
 
 
 def test_terzaghi():

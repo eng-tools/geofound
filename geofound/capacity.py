@@ -263,7 +263,7 @@ def capacity_vesic_1975(sl, fd, slope=0, base_tilt=0, ip_axis_2d=None, verbose=0
     :param h_l: Horizontal load parallel to length
     :param h_b: Horizontal load parallel to width
     :param vertical_load: Vertical load
-    :param slope: ground slope
+    :param slope: ground slope in radians, must be less than phi unless phi is zero
     :param base_tilt: The slope of the underside of the foundation
     :param verbose: verbosity
     :return: ultimate bearing stress
@@ -319,7 +319,10 @@ def capacity_vesic_1975(sl, fd, slope=0, base_tilt=0, ip_axis_2d=None, verbose=0
         fd.nc_factor = 5.14
     else:
         fd.nc_factor = (fd.nq_factor - 1) / np.tan(sl.phi_r)
-    fd.ng_factor = 2.0 * (fd.nq_factor + 1) * np.tan(sl.phi_r)
+    if sl.phi_r == 0:
+        fd.ng_factor = -2.0 * np.sin(slope)
+    else:
+        fd.ng_factor = 2.0 * (fd.nq_factor + 1) * np.tan(sl.phi_r)
 
     # Note: according to Salgado (2008) page 437 Vesic (1973) uses true dimensions for shape and depth factors
     # shape factors:
@@ -352,12 +355,13 @@ def capacity_vesic_1975(sl, fd, slope=0, base_tilt=0, ip_axis_2d=None, verbose=0
     if sl.phi_r == 0:
         i_q = 1.0
         i_g = 1.0
+        i_c = 1.0
     else:
         i_q = (1.0 - horizontal_load / (nload + area_foundation *
                                         c_a / np.tan(sl.phi_r))) ** m
         i_g = (1.0 - horizontal_load / (nload + area_foundation *
                                         c_a / np.tan(sl.phi_r))) ** (m + 1)
-    i_c = i_q - (1 - i_q) / (fd.nq_factor - 1)
+        i_c = i_q - (1 - i_q) / (fd.nq_factor - 1)
     check_i_c = 1 - m * horizontal_load / (area_foundation * c_a * fd.nc_factor)
     if abs(check_i_c - i_c) / i_c > 0.001:
         raise DesignError
@@ -369,6 +373,9 @@ def capacity_vesic_1975(sl, fd, slope=0, base_tilt=0, ip_axis_2d=None, verbose=0
         g_c = 1 - 2 * slope / 5.14
     else:
         g_c = g_q - (1 - g_q) / (fd.nq_factor - 1)
+        if slope >= sl.phi_r:
+            raise DesignError(f'ground slope must be less than phi ({np.degrees(sl.phi_r):.1f} deg), '
+                              f'not: {np.degrees(slope):.1f} deg')
 
     # tilted base factors
     if sl.phi_r == 0:
@@ -418,10 +425,13 @@ def capacity_vesic_1975(sl, fd, slope=0, base_tilt=0, ip_axis_2d=None, verbose=0
         log("q_d: ", q_d)
 
     # Capacity
-    fd.q_ult = (sl.cohesion * fd.nc_factor * s_c * d_c * i_c * g_c * b_c +
-                q_d * fd.nq_factor * s_q * d_q * i_q * g_q * b_q +
-                0.5 * width_for_stress * unit_weight *
-                fd.ng_factor * s_g * d_g * i_g * g_g * b_g)
+    q_ult = (sl.cohesion * fd.nc_factor * s_c * d_c * i_c * g_c * b_c +
+             q_d * fd.nq_factor * s_q * d_q * i_q * g_q * b_q +
+             0.5 * width_for_stress * unit_weight *
+             fd.ng_factor * s_g * d_g * i_g * g_g * b_g)
+    if not q_ult >= 0:  # also when it is not a number
+        raise DesignError(f'inputs are outside of the range of the method, q_ult: {q_ult:.1f}')
+    fd.q_ult = q_ult
 
     fd.width_eff = temp_width_eff
     fd.length_eff = temp_length_eff

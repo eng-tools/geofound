@@ -363,17 +363,16 @@ def capacity_vesic_1975(sl, fd, slope=0, base_tilt=0, ip_axis_2d=None, verbose=0
         raise DesignError
 
     # ground slope factors:
-    if sl.phi_r == 0:
-        # g_c = slope / 5.14
-        g_c = i_q
-    else:
-        g_c = i_q - (1 - i_q) / (5.14 * np.tan(sl.phi_r))
     g_q = (1.0 - np.tan(slope)) ** 2
     g_g = g_q
+    if sl.phi_r == 0:
+        g_c = 1 - 2 * slope / 5.14
+    else:
+        g_c = g_q - (1 - g_q) / (fd.nq_factor - 1)
 
     # tilted base factors
     if sl.phi_r == 0:
-        b_c = g_c
+        b_c = 1.0
     else:
         b_c = 1 - 2 * base_tilt / (5.14 * np.tan(sl.phi_r))
     b_q = (1.0 - base_tilt * np.tan(sl.phi_r)) ** 2

@@ -22,6 +22,25 @@ def test_vesic():
     assert np.isclose(fd.q_ult, 1574.8, rtol=0.001)
 
 
+def test_vesic_ground_slope():
+    """
+    Strip at the surface, vertical load, ground slope of 20 degrees: all shape, depth and load factors are 1.
+    Factors from: USACE EM 1110-1-1905 (1992), Table 4-6, except that g_c for phi > 0 is divided by Nq - 1, as i_c is.
+    """
+    slope = np.radians(20)
+    fd = geofound.create_foundation(length=30, width=2, depth=0)
+
+    # Nq = 18.40, Nc = 30.14, Ng = 22.40
+    # g_q = g_g = (1 - tan(20)) ** 2 = 0.4045, g_c = 0.4045 - 0.5955 / 17.40 = 0.3703
+    # 50 * 30.14 * 0.3703 + 0.5 * 2 * 18 * 22.40 * 0.4045 = 558.1 + 163.1
+    sl = geofound.create_soil(30, 50, 18)
+    assert np.isclose(geofound.capacity_vesic_1975(sl, fd, slope=slope), 721.2, rtol=0.001)
+
+    # phi = 0: g_c = 1 - 20 / 147.3 = 0.8642, 50 * 5.14 * 0.8642 = 222.1
+    sl = geofound.create_soil(0, 50, 18)
+    assert np.isclose(geofound.capacity_vesic_1975(sl, fd, slope=slope), 222.1, rtol=0.001)
+
+
 def test_terzaghi():
     """
     values from: Gunaratne, Manjriker. 2006. "Spread Footings: Analysis and Design."

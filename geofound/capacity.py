@@ -587,7 +587,7 @@ def capacity_brinch_hansen_1970(sl, fd, gwl=1e6, slope=0, base_tilt=0, ip_axis_2
     # Note: according to Salgado (2008) page 437 BH1970 uses effective dimensions for shape and depth factors
     # shape factors
     if length_eff / width_eff > 10:
-        s_c = 1
+        s_c = 0 if sl.phi_r == 0 else 1  # factors are added to 1 if phi = 0
         s_q = 1
         s_g = 1
     else:
@@ -627,7 +627,7 @@ def capacity_brinch_hansen_1970(sl, fd, gwl=1e6, slope=0, base_tilt=0, ip_axis_2
         g_c = (slope / np.pi * 180) / 147
     else:
         g_c = 1.0 - (slope / np.pi * 180) / 147
-    g_q = 1 - 0.5 * np.tan(slope) ** 5
+    g_q = (1 - 0.5 * np.tan(slope)) ** 5
     g_g = g_q
 
     # base tilt factors:

@@ -181,6 +181,24 @@ def test_hansen():
     assert np.isclose(fd.q_ult, 648.0, rtol=0.001)
 
 
+def test_hansen_undrained_strip():
+    # exact solution for a strip on the surface of clay: (2 + pi) * c
+    sl = geofound.create_soil(0, 50.0, 17)
+    for length in [10.1, 100.0]:
+        fd = geofound.create_foundation(length, 1.0, 0.0)
+        geofound.capacity_brinch_hansen_1970(sl, fd)
+        assert np.isclose(fd.q_ult, 257.1, rtol=0.001), (length, fd.q_ult)
+
+
+def test_hansen_ground_slope():
+    # no cohesion, no embedment: only g_g = (1 - 0.5 * tan(slope)) ** 5 acts
+    sl = geofound.create_soil(30, 0.0, 17)
+    fd = geofound.create_foundation(2.0, 2.0, 0.0)
+    q_level = geofound.capacity_brinch_hansen_1970(sl, fd)
+    q_slope = geofound.capacity_brinch_hansen_1970(sl, fd, slope=np.radians(20))
+    assert np.isclose(q_slope / q_level, 0.3663, rtol=0.001)
+
+
 def test_nzs_vm4():
     """
     values from: NZ Building code Clause B1 VM4 example in Appendix C
